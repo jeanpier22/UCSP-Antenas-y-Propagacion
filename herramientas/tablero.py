@@ -1,50 +1,24 @@
 #!/usr/bin/env python3
 """
-Genera el tablero de puntos del curso a partir de los CSV de privado/.
+Tablero local de notas: dibuja en HTML lo que calcula calculo.py.
 
     python herramientas/tablero.py            genera privado/tablero.html
     python herramientas/tablero.py --servir   ademas lo sirve en localhost
+
+Aqui NO se calcula nada: toda la aritmetica (escalado, promedios por nota, nota
+final, lo no rendido como cero) vive en calculo.py, que es tambien lo que
+exporta la pagina de Calificaciones de la web. Una sola cuenta, dos vistas.
 
 Por que un HTML generado y no una pagina de la web del curso: privado/ lleva
 nombres de alumnos y notas individuales. Ese material no entra a web/ ni a git
 (privado/.gitignore ignora la carpeta entera). El tablero se abre desde el disco
 o desde localhost, y nunca se publica.
 
-TRES NIVELES, de arriba abajo:
-
-    Nota 1 ......... promedio de Tarea 1, Tarea 2 y Tarea 3
-      Tarea 1 ...... suma de sus actividades (HFSS + formulario = 20)
-        actividad .. lo que se corrige y se registra en puntos.csv
-    Nota 2 ......... Dipolo
-    Nota 3 ......... Loop
-
-    Nota final = ( Nota 1 + Nota 2 + Nota 3 ) / 3
-
-Las tres tareas pequenas juntas pesan lo mismo que un solo laboratorio; por eso
-se promedian entre ellas antes de entrar a la nota final, y no de corrido con
-las demas.
-
-LO QUE NO SE HA RENDIDO CUENTA COMO CERO. Los promedios dividen entre TODAS las
-tareas, no solo entre las rendidas: la nota que se ve es la que saldria si el
-curso cerrara hoy. Pero la celda de una tarea sin registrar queda vacia (un
-punto gris), nunca con un 0 escrito: un 0 es una calificacion que el docente
-puso, y confundir las dos cosas es exactamente lo que produce un reclamo. La
-nota final provisional se marca con una tilde ~ mientras falten tareas.
-
-Fuente de los datos, los CSV de privado/:
-    alumnos.csv      grupo, apellidos_nombres, correo
-    tareas.csv       tarea, titulo, etiqueta, nota, estado
-    actividades.csv  id, tarea, semana, sesion, fecha, actividad,
-                     max_puntos, escala_a, estado, comentario
-    puntos.csv       id_actividad, grupo, apellidos_nombres, puntos, observacion
-    sellos.csv       huella SHA-256 de cada actividad cerrada (lo lleva notas.py)
-
-Antes de dibujar nada se verifican los sellos de notas.py. Si el puntaje de una
+Antes de dibujar se verifican los sellos de notas.py. Si el puntaje de una
 actividad cerrada cambio sin pasar por 'notas.py modificar', el tablero lo avisa
 arriba, en rojo, en vez de mostrar numeros que ya no son de fiar.
 """
 
-import csv
 import html
 import http.server
 import pathlib
@@ -52,226 +26,129 @@ import socketserver
 import sys
 import webbrowser
 
-import notas as candado
+from calculo import PRIVADO, formato, modelo
 
-RAIZ = pathlib.Path(__file__).resolve().parent.parent
-PRIVADO = RAIZ / "privado"
 SALIDA = PRIVADO / "tablero.html"
-CURSO = "Antenas y Propagación"
-PERIODO = "2026-2"
-
-
-def leer(nombre):
-    ruta = PRIVADO / nombre
-    if not ruta.exists():
-        return []
-    with open(ruta, encoding="utf-8", newline="") as f:
-        return list(csv.DictReader(f))
-
-
-def numero(txt):
-    """Acepta coma o punto decimal; devuelve None si la celda esta vacia."""
-    txt = (txt or "").strip().replace(",", ".")
-    return float(txt) if txt else None
-
-
-def formato(n):
-    """3.0 -> '3', 2.5 -> '2,5'. Coma decimal, como en el resto del curso."""
-    if n is None:
-        return ""
-    return (f"{n:g}").replace(".", ",")
-
-
-def topes(act):
-    """(tope_crudo, tope_efectivo, factor) de una actividad.
-
-    Una actividad puede calificarse sobre un puntaje y valer otro dentro de su
-    tarea: HFSS se corrige sobre 4 pero aporta 10 a la Tarea 1. 'max_puntos' es
-    sobre cuanto se corrigio y 'escala_a' cuanto vale; el factor los une.
-
-    El escalado se aplica SOLO al mostrar. En puntos.csv siguen los puntajes
-    crudos tal como se calificaron, que son los que protege el sello de
-    notas.py. Reescribirlos para "dejarlos ya escalados" romperia la huella y,
-    peor, perderia el dato original si mañana cambia el peso de la actividad.
-    """
-    crudo = numero(act["max_puntos"])
-    efectivo = numero(act.get("escala_a")) or crudo
-    factor = (efectivo / crudo) if (crudo and efectivo) else 1.0
-    return crudo, efectivo, factor
 
 
 def cuando(act):
     """Semana, sesion y fecha de una actividad, saltando los campos vacios."""
     trozos = []
-    if act.get("semana"):
+    if act["semana"]:
         trozos.append(f'semana {act["semana"]}')
-    if act.get("sesion"):
+    if act["sesion"]:
         trozos.append(f'sesión {act["sesion"]}')
-    if act.get("fecha"):
+    if act["fecha"]:
         trozos.append(act["fecha"])
     return f' &middot; {" &middot; ".join(trozos)}' if trozos else ""
 
 
 def construir():
-    alumnos = leer("alumnos.csv")
-    tareas = sorted(leer("tareas.csv"), key=lambda r: int(r["tarea"]))
-    sellos = candado.sellos()
-
-    # TODAS las actividades salen como columna, tengan o no puntaje maximo: el
-    # docente quiere ver la estructura completa del curso desde el primer dia y
-    # va rellenando.
-    por_tarea = {}
-    for act in leer("actividades.csv"):
-        por_tarea.setdefault(act["tarea"], []).append(act)
-
-    # Notas (los bloques de arriba) en el orden en que aparecen sus tareas.
-    por_nota = {}
-    for t in tareas:
-        por_nota.setdefault(t["nota"], []).append(t)
-
-    puntos = {}
-    for fila in leer("puntos.csv"):
-        p = numero(fila["puntos"])
-        if p is not None:
-            puntos[(fila["id_actividad"], fila["apellidos_nombres"])] = p
+    m = modelo()
+    notas, formula = m["notas"], m["formula"]
 
     # ------------------------------------------------------------------ cabecera
     # Tres pisos: notas, tareas, actividades. El ancho de una nota es la suma de
     # los anchos de sus tareas (actividades + su Sigma) mas, si tiene mas de una,
     # la columna del promedio de la nota.
     fila_notas, fila_tareas, fila_actos = [], [], []
-    for nota, sus_tareas in por_nota.items():
-        promedia = len(sus_tareas) > 1
-        ancho = sum(len(por_tarea.get(t["tarea"], [])) + 1 for t in sus_tareas) + (1 if promedia else 0)
+    for n in notas:
+        ancho = sum(len(t["actividades"]) + 1 for t in n["tareas"]) + (1 if n["promedia"] else 0)
+        cerrojo = ' <span class="candado" title="Nota cerrada y sellada">&#128274;</span>' if n["sellada"] else ""
+        fila_notas.append(f'<th colspan="{ancho}" class="grupo-nota" title="{html.escape(n["titulos"])}">'
+                          f'Nota {n["numero"]}{cerrojo}</th>')
 
-        ids_nota = [a["id"] for t in sus_tareas for a in por_tarea.get(t["tarea"], [])]
-        sellada = ids_nota and all(i in sellos for i in ids_nota)
-        cerrojo = ' <span class="candado" title="Nota cerrada y sellada">&#128274;</span>' if sellada else ""
-        detalle = ", ".join(t["titulo"] for t in sus_tareas)
-        fila_notas.append(f'<th colspan="{ancho}" class="grupo-nota" title="{html.escape(detalle)}">'
-                          f'Nota {nota}{cerrojo}</th>')
-
-        for t in sus_tareas:
-            actos = por_tarea.get(t["tarea"], [])
-            fila_tareas.append(f'<th colspan="{len(actos) + 1}" class="grupo-tarea" '
+        for t in n["tareas"]:
+            fila_tareas.append(f'<th colspan="{len(t["actividades"]) + 1}" class="grupo-tarea" '
                                f'title="{html.escape(t["titulo"])}">{html.escape(t["etiqueta"])}</th>')
 
-            tope_tarea = sum(topes(a)[1] or 0 for a in actos)
-            completa = bool(actos) and all(numero(a["max_puntos"]) for a in actos)
-            for a in actos:
-                crudo, efectivo, factor = topes(a)
-                marca = (f' <span class="candado" title="Sellada el {sellos[a["id"]]["fecha_cierre"]}">'
-                         f'&#128274;</span>') if a["id"] in sellos else ""
-                if not efectivo:
+            for a in t["actividades"]:
+                marca = (f' <span class="candado" title="Sellada el {a["sello"]["fecha"]}">'
+                         f'&#128274;</span>') if a["sellada"] else ""
+                if not a["efectivo"]:
                     etiqueta, pista = '<i>por definir</i>', a["actividad"]
-                elif factor != 1:
-                    etiqueta = f'sobre {formato(efectivo)} <i>&times;{formato(factor)}</i>'
-                    pista = (f'{a["actividad"]}: se califica sobre {formato(crudo)} '
-                             f'y vale {formato(efectivo)}')
+                elif a["factor"] != 1:
+                    etiqueta = f'sobre {formato(a["efectivo"])} <i>&times;{formato(a["factor"])}</i>'
+                    pista = (f'{a["actividad"]}: se califica sobre {formato(a["crudo"])} '
+                             f'y vale {formato(a["efectivo"])}')
                 else:
-                    etiqueta, pista = f"sobre {formato(efectivo)}", a["actividad"]
-                nombre_col = a["id"].split("-", 1)[1].replace("-", " ").upper()
+                    etiqueta, pista = f'sobre {formato(a["efectivo"])}', a["actividad"]
                 fila_actos.append(
-                    f'<th scope="col" class="{"" if efectivo else "sin-tope"}" title="{html.escape(pista)}">'
-                    f'<span class="act">{html.escape(nombre_col)}{marca}</span>'
+                    f'<th scope="col" class="{"" if a["efectivo"] else "sin-tope"}" title="{html.escape(pista)}">'
+                    f'<span class="act">{html.escape(a["columna"])}{marca}</span>'
                     f'<span class="tope">{etiqueta}</span></th>')
 
-            if completa:
-                cierre, pista = f"de {formato(tope_tarea)}", f'{t["titulo"]}: sobre {formato(tope_tarea)}'
-            elif tope_tarea:
-                cierre, pista = f"de {formato(tope_tarea)}+", "faltan topes por definir en esta tarea"
+            if t["completa"]:
+                cierre, pista = f'de {formato(t["tope"])}', f'{t["titulo"]}: sobre {formato(t["tope"])}'
+            elif t["tope"]:
+                cierre, pista = f'de {formato(t["tope"])}+', "faltan topes por definir en esta tarea"
             else:
                 cierre, pista = "&mdash;", "todavia no se define sobre cuantos puntos va"
             fila_actos.append(f'<th scope="col" class="subtotal" title="{pista}">'
                               f'&Sigma;<span class="tope">{cierre}</span></th>')
 
-        if promedia:
+        if n["promedia"]:
             fila_tareas.append(f'<th rowspan="2" scope="col" class="prom" '
-                               f'title="Nota {nota} = promedio de {html.escape(detalle)}">'
-                               f'Nota {nota}<span class="tope">promedio</span></th>')
+                               f'title="Nota {n["numero"]} = promedio de {html.escape(n["titulos"])}">'
+                               f'Nota {n["numero"]}<span class="tope">promedio</span></th>')
 
-    formula = " + ".join(f"Nota {n}" for n in por_nota)
     cierre_final = (f'<th rowspan="3" scope="col" class="final" '
-                    f'title="( {formula} ) / {len(por_nota)}">Nota<br>final</th>')
+                    f'title="( {formula} ) / {m["divisor"]}">Nota<br>final</th>')
 
     # ------------------------------------------------------------------- cuerpo
-    grupos = {}
-    for al in alumnos:
-        grupos.setdefault(al["grupo"], []).append(al)
-
-    total_tareas = len(tareas)
     partes = []
-    for grupo in sorted(grupos):
-        filas = sorted(grupos[grupo], key=lambda a: a["apellidos_nombres"])
-        cuerpo, finales = [], []
-
-        for al in filas:
-            nombre = al["apellidos_nombres"]
-            celdas, rendidas = [], 0
-            valor_nota = {}
-
-            for nota, sus_tareas in por_nota.items():
-                suma_tareas = 0.0
-                for t in sus_tareas:
-                    subtotal, alguno = 0.0, False
-                    for act in por_tarea.get(t["tarea"], []):
-                        p = puntos.get((act["id"], nombre))
+    for grupo, alumnos in m["grupos"].items():
+        cuerpo = []
+        for al in alumnos:
+            celdas = []
+            for n in notas:
+                for t in n["tareas"]:
+                    for a in t["actividades"]:
+                        p = al["crudos"].get(a["id"])
                         if p is None:
                             celdas.append('<td class="vacia" title="Sin registrar">&middot;</td>')
                             continue
-                        crudo, efectivo, factor = topes(act)
-                        valor = p * factor
-                        subtotal += valor
-                        alguno = True
+                        valor = al["valores"][a["id"]]
                         # Sin tope definido no se puede decir si el puntaje es
                         # "lleno": se deja sin resaltar en vez de adivinar.
-                        clase = "cero" if p == 0 else ("lleno" if crudo and p >= crudo else "")
-                        if factor != 1:
+                        clase = "cero" if p == 0 else ("lleno" if a["crudo"] and p >= a["crudo"] else "")
+                        if a["factor"] != 1:
                             # Se ven los dos numeros: el corregido, con el que el
                             # docente contrasta sus apuntes, y entre parentesis
                             # lo que vale en la tarea.
-                            pista = (f' title="{formato(p)} de {formato(crudo)} corregidos, '
-                                     f'valen {formato(valor)} de {formato(efectivo)}"')
+                            pista = (f' title="{formato(p)} de {formato(a["crudo"])} corregidos, '
+                                     f'valen {formato(valor)} de {formato(a["efectivo"])}"')
                             texto = f'{formato(p)} <span class="vale">({formato(valor)})</span>'
                         else:
                             pista, texto = "", formato(valor)
                         celdas.append(f'<td class="{clase}"{pista}>{texto}</td>')
 
-                    # Lo no rendido vale 0 en el promedio, pero su celda queda
-                    # vacia: escribir el 0 lo haria indistinguible de un cero
-                    # puesto por el docente.
-                    suma_tareas += subtotal
-                    rendidas += 1 if alguno else 0
-                    celdas.append(f'<td class="subtotal">{formato(subtotal) if alguno else "&middot;"}</td>')
+                    v = al["tareas"][t["tarea"]]
+                    celdas.append(f'<td class="subtotal">'
+                                  f'{formato(v["suma"]) if v["rendida"] else "&middot;"}</td>')
 
-                # Se divide entre TODAS las tareas de la nota, rendidas o no.
-                valor_nota[nota] = suma_tareas / len(sus_tareas)
-                if len(sus_tareas) > 1:
-                    hechas = sum(1 for t in sus_tareas
-                                 if any((a["id"], nombre) in puntos for a in por_tarea.get(t["tarea"], [])))
-                    celdas.append(f'<td class="prom" title="Promedio de las {len(sus_tareas)} tareas '
+                if n["promedia"]:
+                    hechas = sum(1 for t in n["tareas"] if al["tareas"][t["tarea"]]["rendida"])
+                    celdas.append(f'<td class="prom" title="Promedio de las {len(n["tareas"])} tareas '
                                   f'&middot; {hechas} rendidas, el resto cuenta 0">'
-                                  f'{formato(round(valor_nota[nota], 2))}</td>')
+                                  f'{formato(round(al["notas"][n["numero"]], 2))}</td>')
 
-            provisional = rendidas < total_tareas
-            final = sum(valor_nota.values()) / len(valor_nota) if valor_nota else 0.0
-            finales.append(final)
             tilde = ('<span class="prov" title="Provisional: faltan tareas por rendir">~</span>'
-                     if provisional else "")
-            celdas.append(f'<td class="final" title="( {formula} ) / {len(por_nota)} '
-                          f'&middot; {rendidas} de {total_tareas} tareas rendidas">'
-                          f'{tilde}{formato(round(final, 2))}</td>')
+                     if al["provisional"] else "")
+            celdas.append(f'<td class="final" title="( {formula} ) / {m["divisor"]} '
+                          f'&middot; {al["rendidas"]} de {al["total_tareas"]} tareas rendidas">'
+                          f'{tilde}{formato(round(al["final"], 2))}</td>')
 
-            faltan = total_tareas - rendidas
+            faltan = al["total_tareas"] - al["rendidas"]
             aviso = (f' <span class="marca" title="Le faltan {faltan} tareas por rendir">&middot;</span>'
                      if faltan else "")
-            cuerpo.append(f'<tr><th scope="row">{html.escape(nombre.title())}{aviso}</th>'
+            cuerpo.append(f'<tr><th scope="row">{html.escape(al["nombre"].title())}{aviso}</th>'
                           + "".join(celdas) + '</tr>')
 
-        promedio = sum(finales) / len(finales) if finales else 0
+        promedio = sum(a["final"] for a in alumnos) / len(alumnos) if alumnos else 0
         partes.append(f"""
     <section>
-      <h2>{html.escape(grupo)} <span class="meta">{len(filas)} alumnos &middot; nota final promedio {formato(round(promedio, 2))} de 20, provisional: lo no rendido cuenta 0</span></h2>
+      <h2>{html.escape(grupo)} <span class="meta">{len(alumnos)} alumnos &middot; nota final promedio {formato(round(promedio, 2))} de 20, provisional: lo no rendido cuenta 0</span></h2>
       <div class="scroll">
         <table>
           <thead>
@@ -285,47 +162,43 @@ def construir():
     </section>""")
 
     # ------------------------------------------------------------------ detalle
+    total_alumnos = sum(len(a) for a in m["grupos"].values())
     detalle = []
-    for nota, sus_tareas in por_nota.items():
+    for n in notas:
         bloques = []
-        for t in sus_tareas:
+        for t in n["tareas"]:
             items = []
-            for a in por_tarea.get(t["tarea"], []):
-                crudo, efectivo, factor = topes(a)
-                sello = sellos.get(a["id"])
-                if sello:
-                    estado = (f'<span class="sellada">&#128274; cerrada el {sello["fecha_cierre"]} '
-                              f'&middot; {sello["n_registros"]} registros &middot; '
-                              f'huella {sello["huella"][:12]}&hellip;</span>')
-                elif efectivo:
-                    n_reg = sum(1 for al in alumnos if (a["id"], al["apellidos_nombres"]) in puntos)
-                    remate = ", lista para cerrar" if n_reg == len(alumnos) else ""
-                    estado = (f'<span class="abierta">abierta &middot; {n_reg} de {len(alumnos)} '
-                              f'registrados{remate}</span>')
+            for a in t["actividades"]:
+                if a["sellada"]:
+                    estado = (f'<span class="sellada">&#128274; cerrada el {a["sello"]["fecha"]} '
+                              f'&middot; {a["sello"]["registros"]} registros &middot; '
+                              f'huella {a["sello"]["huella"][:12]}&hellip;</span>')
+                elif a["efectivo"]:
+                    remate = ", lista para cerrar" if a["registrados"] == total_alumnos else ""
+                    estado = (f'<span class="abierta">abierta &middot; {a["registrados"]} de '
+                              f'{total_alumnos} registrados{remate}</span>')
                 else:
                     estado = '<span class="abierta">falta definir sobre cuántos puntos va</span>'
                 # El comentario es la explicacion que el docente da de la nota
                 # (bonificaciones, criterios, incidencias). Va con la actividad y
                 # no en el pie fijo: cada una tiene el suyo y no se pierde.
-                com = (f'<p class="comentario">{html.escape(a.get("comentario", ""))}</p>'
-                       if a.get("comentario", "").strip() else "")
-                peso = ("puntaje por definir" if not efectivo
-                        else (f"corregida sobre {formato(crudo)}, vale {formato(efectivo)}"
-                              if factor != 1 else f"sobre {formato(efectivo)}"))
-                clase = "" if efectivo else ' class="pend"'
+                com = f'<p class="comentario">{html.escape(a["comentario"])}</p>' if a["comentario"] else ""
+                peso = ("puntaje por definir" if not a["efectivo"]
+                        else (f'corregida sobre {formato(a["crudo"])}, vale {formato(a["efectivo"])}'
+                              if a["factor"] != 1 else f'sobre {formato(a["efectivo"])}'))
+                clase = "" if a["efectivo"] else ' class="pend"'
                 items.append(f'<li{clase}><b>{html.escape(a["id"])}</b> &mdash; '
                              f'{html.escape(a["actividad"])} '
                              f'<span class="meta">{peso}{cuando(a)}</span><br>{estado}{com}</li>')
             bloques.append(f'<h4>{html.escape(t["etiqueta"])} '
                            f'<span class="meta">{html.escape(t["titulo"])}</span></h4>'
                            f'<ul>{"".join(items)}</ul>')
-        cuantas = f'promedio de {len(sus_tareas)} tareas' if len(sus_tareas) > 1 else "una sola tarea"
-        detalle.append(f'<div class="nota-det"><h3>Nota {nota} <span class="meta">{cuantas}</span></h3>'
+        cuantas = f'promedio de {len(n["tareas"])} tareas' if n["promedia"] else "una sola tarea"
+        detalle.append(f'<div class="nota-det"><h3>Nota {n["numero"]} <span class="meta">{cuantas}</span></h3>'
                        f'{"".join(bloques)}</div>')
 
-    rotas = candado.verificar(silencioso=True)
-    if rotas:
-        lista = ", ".join(html.escape(r[0]) for r in rotas)
+    if m["alterados"]:
+        lista = ", ".join(html.escape(x) for x in m["alterados"])
         alarma = (f'<div class="alarma"><b>Los puntajes de {lista} cambiaron sin pasar por el candado.</b> '
                   f'Alguien editó privado/puntos.csv a mano. Contrasta con privado/bitacora.csv '
                   f'antes de entregar estas notas: los números de abajo no son de fiar.</div>')
@@ -333,9 +206,9 @@ def construir():
         alarma = ""
 
     return PLANTILLA.format(
-        curso=CURSO, periodo=PERIODO, alarma=alarma,
+        curso=m["curso"], periodo=m["periodo"], alarma=alarma,
         secciones="".join(partes), detalle="".join(detalle),
-        formula=formula, divisor=len(por_nota),
+        formula=formula, divisor=m["divisor"],
     )
 
 
@@ -475,6 +348,8 @@ def servir(puerto=8777):
 
 
 if __name__ == "__main__":
+    import notas as candado
+
     SALIDA.write_text(construir(), encoding="utf-8")
     print(f"Generado: {SALIDA}")
     if candado.verificar(silencioso=True):

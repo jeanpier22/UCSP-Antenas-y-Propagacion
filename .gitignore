@@ -8,3 +8,20 @@ __pycache__/
 *.pyc
 .venv/
 Thumbs.db
+
+# Dependencias y compilados del sitio
+web/node_modules/
+web/dist/
+web/.env
+web/.env.local
+
+# ---------------------------------------------------------------------------
+# Las notas exportadas para la pagina de Calificaciones.
+#
+# Lo genera 'herramientas/exportar_notas.py' desde privado/ y lleva nombres y
+# calificaciones de los 23 alumnos. Existe SOLO en la maquina del docente: con
+# el archivo presente, la pagina muestra el tablero completo; sin el, muestra
+# unicamente el esquema de evaluacion. Por eso el sitio publicado nunca tiene
+# notas, aunque la pagina que las dibuja si este publicada.
+# ---------------------------------------------------------------------------
+web/public/notas.json
