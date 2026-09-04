@@ -1,0 +1,10 @@
+# Datos personales de alumnos: nombres, correos y calificaciones individuales.
+# Esta carpeta NO entra a este repositorio, que es el que algun dia puede tener
+# un remoto en GitHub para publicar la web del curso. Lleva su propio
+# repositorio local dentro, sin remoto y sin forma de publicarse por accidente.
+privado/
+
+__pycache__/
+*.pyc
+.venv/
+Thumbs.db
