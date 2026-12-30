@@ -25,3 +25,10 @@ web/.env.local
 # notas, aunque la pagina que las dibuja si este publicada.
 # ---------------------------------------------------------------------------
 web/public/notas.json
+
+# Diapositivas de teoria: se comparten solo por Moodle
+web/public/teoria/
+
+# Otros proyectos sueltos en esta carpeta
+antenas-y-propagacion-web/
+calculadora-array-web/

@@ -4,7 +4,7 @@ import { Compass } from 'lucide-react'
 export default function NoEncontrado() {
   return (
     <div className="mx-auto grid max-w-xl place-items-center px-5 py-28 text-center">
-      <span className="grid h-14 w-14 place-items-center rounded-2xl bg-brand-50 text-brand-600 dark:bg-brand-950 dark:text-brand-300">
+      <span className="grid h-14 w-14 place-items-center rounded-none bg-brand-50 text-brand-600 dark:bg-brand-950 dark:text-brand-300">
         <Compass className="h-7 w-7" />
       </span>
       <h1 className="mt-6 text-2xl font-extrabold text-slate-900 dark:text-white">
@@ -15,7 +15,7 @@ export default function NoEncontrado() {
       </p>
       <Link
         to="/"
-        className="mt-8 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:-translate-y-0.5 hover:bg-brand-700 hover:shadow-lift"
+        className="mt-8 rounded-none bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-soft transition hover:bg-brand-700 hover:shadow-lift"
       >
         Volver al inicio
       </Link>

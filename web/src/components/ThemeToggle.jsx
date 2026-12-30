@@ -23,7 +23,7 @@ export default function ThemeToggle() {
       onClick={() => setTema(esOscuro ? 'light' : 'dark')}
       aria-label={esOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
       title={esOscuro ? 'Modo claro' : 'Modo oscuro'}
-      className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-soft transition hover:-translate-y-0.5 hover:text-brand-600 hover:shadow-lift dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:text-brand-300"
+      className="grid h-10 w-10 place-items-center rounded-none border border-slate-200 bg-white text-slate-600 shadow-soft transition hover:text-brand-600 hover:shadow-lift dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:text-brand-300"
     >
       {esOscuro ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
     </button>

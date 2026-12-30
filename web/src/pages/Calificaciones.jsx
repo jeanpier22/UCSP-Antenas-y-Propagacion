@@ -31,7 +31,7 @@ function Bloque({ icono: Icono, titulo, descripcion, tono, children }) {
   return (
     <section className="card p-6 sm:p-7">
       <div className="flex gap-4">
-        <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${tono}`}>
+        <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-none ${tono}`}>
           <Icono className="h-5 w-5" />
         </span>
         <div className="min-w-0 flex-1">
@@ -59,15 +59,15 @@ function Esquema() {
         descripcion={`Las ${NOTAS.length} notas valen lo mismo y se promedian. Cada una se califica sobre 20.`}
         tono="bg-brand-50 text-brand-600 dark:bg-brand-950 dark:text-brand-300"
       >
-        <p className="rounded-xl bg-slate-50 px-4 py-3 text-center font-mono text-sm font-semibold text-slate-900 dark:bg-slate-800 dark:text-white">
+        <p className="rounded-none bg-slate-50 px-4 py-3 text-center font-mono text-sm font-semibold text-slate-900 dark:bg-slate-800 dark:text-white">
           Nota final = ( {NOTAS.map((n) => `Nota ${n.numero}`).join(' + ')} ) / {NOTAS.length}
         </p>
 
         <ul className="mt-5 grid gap-4">
           {NOTAS.map((n) => (
-            <li key={n.numero} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+            <li key={n.numero} className="rounded-none border border-slate-200 p-4 dark:border-slate-800">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span className="rounded-md bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700 dark:bg-brand-950 dark:text-brand-200">
+                <span className="rounded-none bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700 dark:bg-brand-950 dark:text-brand-200">
                   Nota {n.numero}
                 </span>
                 <span className="font-semibold text-slate-900 dark:text-white">{n.titulo}</span>
@@ -124,7 +124,7 @@ function Esquema() {
         <Bloque
           icono={ClipboardList}
           titulo="Fechas de evaluación"
-          tono="bg-sky-50 text-sky-600 dark:bg-sky-950 dark:text-sky-300"
+          tono="bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
         >
           <table className="w-full text-sm">
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -346,7 +346,7 @@ export default function Calificaciones() {
       {!cargando && datos && (
         <>
           {datos.alterados?.length > 0 && (
-            <div className="mt-8 flex gap-4 rounded-2xl border border-rose-300 bg-rose-50 p-5 dark:border-rose-800 dark:bg-rose-950/40">
+            <div className="mt-8 flex gap-4 rounded-none border border-rose-300 bg-rose-50 p-5 dark:border-rose-800 dark:bg-rose-950/40">
               <ShieldAlert className="h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400" />
               <p className="text-sm leading-relaxed text-rose-800 dark:text-rose-200">
                 Los puntajes de <strong>{datos.alterados.join(', ')}</strong> cambiaron sin pasar por
@@ -355,11 +355,11 @@ export default function Calificaciones() {
             </div>
           )}
 
-          <div className="mt-8 flex gap-4 rounded-2xl border border-amber-300 bg-amber-50 p-5 dark:border-amber-800 dark:bg-amber-950/40">
+          <div className="mt-8 flex gap-4 rounded-none border border-amber-300 bg-amber-50 p-5 dark:border-amber-800 dark:bg-amber-950/40">
             <Info className="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
             <p className="text-sm leading-relaxed text-amber-900 dark:text-amber-200">
               <strong>Vista local del docente.</strong> Estás viendo{' '}
-              <code className="rounded bg-amber-100 px-1 dark:bg-amber-900">web/public/notas.json</code>,
+              <code className="rounded-none bg-amber-100 px-1 dark:bg-amber-900">web/public/notas.json</code>,
               que existe solo en esta máquina y está excluido de git. El sitio publicado no lo tiene y
               muestra únicamente el esquema de abajo.
             </p>

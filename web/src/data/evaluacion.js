@@ -48,18 +48,12 @@ export const NOTAS = [
     detalle: null,
     tareas: [{ etiqueta: 'Dipolo', titulo: 'Laboratorio de antena dipolo', semana: null, detalle: null }],
   },
-  {
-    numero: 3,
-    titulo: 'Laboratorio de antena loop',
-    detalle: null,
-    tareas: [{ etiqueta: 'Loop', titulo: 'Laboratorio de antena loop', semana: null, detalle: null }],
-  },
 ]
 
 // Criterios que el alumno tiene derecho a conocer de antemano, porque son los
 // que se aplican al corregir y los que se citan si reclama.
 export const CRITERIOS = [
-  'Cada nota se califica sobre 20. La nota final es el promedio de las tres.',
+  'Cada nota se califica sobre 20. La nota final es el promedio de las dos.',
   'Una tarea no rendida cuenta como cero en el promedio de su nota.',
   'Si una actividad se corrige sobre un puntaje distinto de 20, se escala. La ' +
     'escala se anuncia junto con la actividad, nunca después de corregir.',

@@ -14,9 +14,8 @@ ESTRUCTURA EN TRES NIVELES
       Tarea 1 ...... suma de sus actividades (HFSS + formulario = 20)
         actividad .. lo que se corrige y se registra en puntos.csv
     Nota 2 ......... Dipolo
-    Nota 3 ......... Loop
 
-    Nota final = ( Nota 1 + Nota 2 + Nota 3 ) / 3
+    Nota final = ( Nota 1 + Nota 2 ) / 2
 
 Las tres tareas pequenas juntas pesan lo mismo que un solo laboratorio; por eso
 se promedian entre ellas antes de entrar a la nota final.

@@ -15,7 +15,7 @@ export default function Acerca() {
 
       <div className="mt-10 grid gap-5">
         <section className="card flex gap-4 p-6">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-950 dark:text-brand-300">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-none bg-brand-50 text-brand-600 dark:bg-brand-950 dark:text-brand-300">
             <GraduationCap className="h-5 w-5" />
           </span>
           <div>
@@ -29,7 +29,7 @@ export default function Acerca() {
         </section>
 
         <section className="card flex gap-4 p-6">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-300">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-none bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-300">
             <ShieldCheck className="h-5 w-5" />
           </span>
           <div>
@@ -43,7 +43,7 @@ export default function Acerca() {
         </section>
 
         <section className="card flex gap-4 p-6">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-950 dark:text-sky-300">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-none bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
             <Mail className="h-5 w-5" />
           </span>
           <div>
