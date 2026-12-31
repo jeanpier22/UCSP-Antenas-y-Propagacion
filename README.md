@@ -4,6 +4,14 @@ Sitio del curso de Antenas y Propagación (Universidad Católica San Pablo, 2026
 
 **Sitio:** https://jeanpier22.github.io/UCSP-Antenas-y-Propagacion/
 
+## Capturas
+
+![Página de inicio](docs/inicio.png)
+
+![Prácticas de laboratorio](docs/laboratorio.png)
+
+![Calculadora de array lineal](docs/calculadora.png)
+
 ## Qué incluye
 
 - Guías de laboratorio en PDF, con visor integrado y fuentes LaTeX descargables.
