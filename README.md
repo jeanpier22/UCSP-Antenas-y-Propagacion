@@ -2,7 +2,7 @@
 
 Sitio del curso de Antenas y Propagación (Universidad Católica San Pablo, 2026-2), con las secciones de teoría y laboratorio.
 
-**Sitio:** https://jeanpier22.github.io/Antenas-y-Propagaci-n/
+**Sitio:** https://jeanpier22.github.io/UCSP-Antenas-y-Propagacion/
 
 ## Qué incluye
 
